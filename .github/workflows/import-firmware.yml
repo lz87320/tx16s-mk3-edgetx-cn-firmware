@@ -1,0 +1,46 @@
+name: Import firmware asset
+
+on:
+  push:
+    paths:
+      - '.github/workflows/import-firmware.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  import-firmware:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Download and verify firmware
+        run: |
+          mkdir -p firmware
+          curl -L --fail --retry 3 -o firmware/tx16smk3-v3.0.0-rc2-CN-touchfix3.uf2 "https://aka.doubaocdn.com/s/y7eBx4WRtv"
+          echo "20211238209ee6fca295aac10e0a12823d4d681bf6343f6f4fcafe4726c4d424  firmware/tx16smk3-v3.0.0-rc2-CN-touchfix3.uf2" | sha256sum -c -
+
+      - name: Commit firmware
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add firmware/tx16smk3-v3.0.0-rc2-CN-touchfix3.uf2
+          git diff --cached --quiet || git commit -m "Add TX16S MK3 touchfix3 firmware (UF2)"
+          git push
+
+      - name: Create release and upload asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          if ! gh release view v3.0.0-rc2-touchfix3 >/dev/null 2>&1; then
+            gh release create v3.0.0-rc2-touchfix3 firmware/tx16smk3-v3.0.0-rc2-CN-touchfix3.uf2 \
+              --title "TX16S MK3 EdgeTX v3.0.0-rc2 简体中文 touchfix3" \
+              --notes-file RELEASE_NOTES.md
+          else
+            gh release upload v3.0.0-rc2-touchfix3 firmware/tx16smk3-v3.0.0-rc2-CN-touchfix3.uf2 --clobber
+          fi
